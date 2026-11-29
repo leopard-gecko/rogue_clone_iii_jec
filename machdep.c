@@ -656,7 +656,7 @@ void md_shell(char *shell)
 
 		uid = getuid();
 		setuid(uid);
-		execl(shell, shell, 0);
+		execl(shell, shell, (char *)NULL);
 	}
 	wait(&status);
 }
