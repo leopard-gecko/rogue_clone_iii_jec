@@ -1,0 +1,261 @@
+name: Prepare release
+
+# Browser-only entry point. Build remains available for ordinary manual CI.
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (e.g. v005 for testing, v006 for a new release)'
+        type: string
+        required: true
+      target_commit:
+        description: 'Optional full 40-character commit SHA; blank uses selected branch HEAD'
+        type: string
+        required: false
+        default: ''
+      test_mode:
+        description: 'Test only: build assets and Formula, without creating a tag or Release'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+# Repeat submissions for one tag are serialized and refuse existing tags.
+concurrency:
+  group: rogue-clone-iii-prepare-${{ inputs.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      target_sha: ${{ steps.check.outputs.target_sha }}
+      tag_name: ${{ steps.check.outputs.tag_name }}
+      release_number: ${{ steps.check.outputs.release_number }}
+    steps:
+      - name: Check release tag and selected commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag_name }}
+          REQUESTED_COMMIT: ${{ inputs.target_commit }}
+          TEST_MODE: ${{ inputs.test_mode }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]{3}$ ]] || {
+            echo 'Tag must be v followed by exactly three digits (for example v006).' >&2; exit 1;
+          }
+          target_sha="$GITHUB_SHA"
+          if [[ -n "$REQUESTED_COMMIT" ]]; then
+            [[ "$REQUESTED_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]] || {
+              echo 'Target commit must be a full 40-character SHA.' >&2; exit 1;
+            }
+            target_sha="${REQUESTED_COMMIT,,}"
+          fi
+          verified_sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${target_sha}" --jq '.sha')
+          [[ "$verified_sha" == "$target_sha" ]] || {
+            echo 'The target commit is not accessible in this repository.' >&2; exit 1;
+          }
+          if [[ "$TEST_MODE" == 'true' ]]; then
+            echo "TEST MODE: existing tag/Release $TAG is allowed; neither will be changed."
+          else
+            refs=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/${TAG}" --jq '.[].ref')
+            if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
+              echo "Tag $TAG already exists; stopping without changes." >&2; exit 1;
+            fi
+            releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name')
+            if grep -Fxq "$TAG" <<< "$releases"; then
+              echo "Release $TAG already exists; stopping without changes." >&2; exit 1;
+            fi
+          fi
+          echo "target_sha=$target_sha" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_number=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "Preparing $TAG from $target_sha"
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.check.outputs.target_sha }}
+
+      - name: Check source and binary release version
+        env:
+          RELEASE_NUMBER: ${{ steps.check.outputs.release_number }}
+        run: |
+          set -euo pipefail
+          grep -Fxq "DIST_NAME ?= rogue-clone-iii-${RELEASE_NUMBER}-src" Makefile || exit 1
+          grep -Fxq "DIST_WIN_NAME ?= rogue_clone-iii.jec.${RELEASE_NUMBER}_win" Makefile.win || exit 1
+          grep -Fxq "**Rogue Clone III JEC ${RELEASE_NUMBER}**" README.md || exit 1
+          grep -Fq "[JEC ${RELEASE_NUMBER}]" play.c || exit 1
+
+  build:
+    needs: [check]
+    uses: ./.github/workflows/build-core.yml
+    permissions:
+      contents: read
+    with:
+      target_sha: ${{ needs.check.outputs.target_sha }}
+      release_number: ${{ needs.check.outputs.release_number }}
+
+  draft:
+    name: ${{ inputs.test_mode && 'Test release assets (no publication)' || 'Create draft Release' }}
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    concurrency:
+      # A tag push triggered by this job must not race to create the Release.
+      group: rogue-clone-iii-release-${{ needs.check.outputs.tag_name }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout exactly the tested source (Homebrew template)
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.check.outputs.target_sha }}
+          persist-credentials: false
+
+      - name: Download source archive built in this run
+        uses: actions/download-artifact@v6
+        with:
+          name: release-source-tarball
+          path: release/source
+
+      - name: Download original Windows ZIP built in this run
+        uses: actions/download-artifact@v6
+        with:
+          name: release-windows-zip
+          path: release/windows
+
+      - name: Validate exact release asset names and contents
+        id: assets
+        env:
+          TAG: ${{ needs.check.outputs.tag_name }}
+          RELEASE_NUMBER: ${{ needs.check.outputs.release_number }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          sources=(release/source/*.tar.gz)
+          windows=(release/windows/*.zip)
+          (( ${#sources[@]} == 1 && ${#windows[@]} == 1 )) || {
+            echo 'Expected exactly one source archive and one Windows ZIP.' >&2; exit 1;
+          }
+          source_file="${sources[0]}"
+          windows_file="${windows[0]}"
+          [[ "$(basename "$source_file")" == "rogue-clone-iii-${RELEASE_NUMBER}-src.tar.gz" ]] || exit 1
+          [[ "$(basename "$windows_file")" == "rogue_clone-iii.jec.${RELEASE_NUMBER}_win.zip" ]] || exit 1
+          tar -tzf "$source_file" > /dev/null
+          unzip -tq "$windows_file" > /dev/null
+          contents=$(tar -tzf "$source_file")
+          for item in .github/workflows/build.yml \
+                      .github/workflows/build-core.yml \
+                      .github/workflows/prepare-release.yml \
+                      scripts/generate-homebrew-formula.py \
+                      homebrew/templates/rogue-c3.rb.in \
+                      Makefile.win; do
+            grep -Fq "/$item" <<< "$contents" || {
+              echo "Source archive missing $item." >&2; exit 1;
+            }
+          done
+          for item in rogue-c.exe rogue-c_original.exe README_ja.txt README_en.txt LICENSE.txt; do
+            unzip -Z -1 "$windows_file" | grep -Fx "Rogue Clone III/$item" > /dev/null || {
+              echo "Windows distribution missing $item." >&2; exit 1;
+            }
+          done
+          echo "source_file=$source_file" >> "$GITHUB_OUTPUT"
+          echo "windows_file=$windows_file" >> "$GITHUB_OUTPUT"
+
+      - name: Generate and check Homebrew Formula
+        env:
+          RELEASE_TAG: ${{ needs.check.outputs.tag_name }}
+          SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
+        run: |
+          set -euo pipefail
+          python3 scripts/generate-homebrew-formula.py \
+            --tag "$RELEASE_TAG" --source "$SOURCE_FILE" \
+            --output-dir homebrew-formulas
+          ruby -c homebrew-formulas/rogue-c3.rb
+
+      - name: Recheck unused name and create tag at tested commit
+        if: ${{ !inputs.test_mode }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag_name }}
+          TARGET_SHA: ${{ needs.check.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          refs=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/${TAG}" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
+            echo "Tag $TAG was created elsewhere; leaving it untouched." >&2; exit 1;
+          fi
+          releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$TAG" <<< "$releases"; then
+            echo "Release $TAG already exists; leaving it untouched." >&2; exit 1;
+          fi
+          # Only create the tag after all builds and release-asset checks pass.
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f "ref=refs/tags/${TAG}" -f "sha=${TARGET_SHA}" > /dev/null
+          actual_sha=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha')
+          [[ "$actual_sha" == "$TARGET_SHA" ]] || {
+            echo 'Created tag does not point at the tested commit.' >&2; exit 1;
+          }
+
+      - name: Create draft Release with the original archive files
+        if: ${{ !inputs.test_mode }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag_name }}
+          TARGET_SHA: ${{ needs.check.outputs.target_sha }}
+          RELEASE_NUMBER: ${{ needs.check.outputs.release_number }}
+          SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
+          WINDOWS_FILE: ${{ steps.assets.outputs.windows_file }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" "$SOURCE_FILE" "$WINDOWS_FILE" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --target "$TARGET_SHA" --draft \
+            --title "Rogue Clone III JEC $RELEASE_NUMBER" \
+            --notes "Rogue Clone III JEC $RELEASE_NUMBER source and Windows distribution."
+
+      # Never update homebrew-game automatically; the Release must be public
+      # before users can install from its asset URL.
+      - uses: actions/upload-artifact@v6
+        with:
+          name: homebrew-formula-${{ inputs.test_mode && 'test-' || '' }}${{ needs.check.outputs.tag_name }}
+          path: homebrew-formulas/
+          if-no-files-found: error
+
+      - name: Show release assets and SHA-256 hashes
+        env:
+          SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
+          WINDOWS_FILE: ${{ steps.assets.outputs.windows_file }}
+          TEST_MODE: ${{ inputs.test_mode }}
+        run: |
+          set -euo pipefail
+          source_sha=$(sha256sum "$SOURCE_FILE" | cut -d ' ' -f 1)
+          windows_sha=$(sha256sum "$WINDOWS_FILE" | cut -d ' ' -f 1)
+          {
+            if [[ "$TEST_MODE" == 'true' ]]; then
+              echo '### Test completed: no tag or Release was created'
+              echo 'The Formula is a preview based on these test archive bytes.'
+              echo 'Do not install it as a replacement for a published version.'
+            else
+              echo '### Prepared draft Release'
+            fi
+            echo ''
+            echo 'Source archive (Homebrew SHA-256):'
+            echo '```text'
+            printf '%s  %s\n' "$source_sha" "$(basename "$SOURCE_FILE")"
+            echo '```'
+            echo ''
+            echo 'Original Windows ZIP:'
+            echo '```text'
+            printf '%s  %s\n' "$windows_sha" "$(basename "$WINDOWS_FILE")"
+            echo '```'
+            echo ''
+            echo 'Homebrew Formula: see this run under Artifacts.'
+            if [[ "$TEST_MODE" != 'true' ]]; then
+              echo 'Publish the draft Release before updating homebrew-game.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

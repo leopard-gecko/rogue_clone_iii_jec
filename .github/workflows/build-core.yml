@@ -1,0 +1,207 @@
+name: Build Rogue Clone III JEC (shared jobs)
+
+# Called by regular CI, tag pushes and browser-based Prepare release.
+on:
+  workflow_call:
+    inputs:
+      target_sha:
+        description: Exact commit to build (empty means triggering commit)
+        type: string
+        required: false
+        default: ''
+      release_number:
+        description: Three-digit release number (empty for ordinary CI)
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: linux-x64 }
+          - { os: ubuntu-24.04-arm, name: linux-arm64 }
+          - { os: macos-15-intel, name: macos-intel }
+          - { os: macos-15, name: macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.target_sha || github.sha }}
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libncurses-dev
+
+      - name: Build normal and original editions
+        run: |
+          make
+          mkdir -p dist
+          cp rogue-clone dist/
+          make clean
+          make PROGRAM=rogue-clone_original SAVEFILE=rogue-clone.save SCOREFILE=rogue-clone.scores original
+          cp rogue-clone_original dist/
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rogue-clone-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Configure Git line endings
+        shell: pwsh
+        run: git config --global core.autocrlf input
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.target_sha || github.sha }}
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            zip
+            unzip
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-binutils
+            mingw-w64-ucrt-x86_64-pdcurses
+
+      - name: Select release version when packaging a Release
+        env:
+          REQUESTED_RELEASE: ${{ inputs.release_number }}
+        run: |
+          set -euo pipefail
+          release_number=''
+          if [[ -n "$REQUESTED_RELEASE" ]]; then
+            [[ "$REQUESTED_RELEASE" =~ ^[0-9]{3}$ ]] || exit 1
+            release_number="$REQUESTED_RELEASE"
+          elif [[ "$GITHUB_EVENT_NAME" == 'push' && "${GITHUB_REF_TYPE:-}" == 'tag' ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{3}$ ]] || exit 1
+            release_number="${GITHUB_REF_NAME#v}"
+          fi
+          if [[ -n "$release_number" ]]; then
+            grep -Fxq "DIST_WIN_NAME ?= rogue_clone-iii.jec.${release_number}_win" Makefile.win || {
+              echo "Makefile.win is not configured for JEC ${release_number}." >&2; exit 1;
+            }
+            echo "JEC_RELEASE=$release_number" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build and inspect Windows distribution
+        run: |
+          set -euo pipefail
+          make dist.win
+          shopt -s nullglob
+          archives=(rogue_clone-iii.jec.*_win.zip)
+          (( ${#archives[@]} == 1 )) || {
+            echo "Expected exactly one Windows ZIP, found ${#archives[@]}." >&2; exit 1;
+          }
+          win_zip="${archives[0]}"
+          if [[ -n "${JEC_RELEASE:-}" ]]; then
+            [[ "$win_zip" == "rogue_clone-iii.jec.${JEC_RELEASE}_win.zip" ]] || exit 1
+          fi
+          test -s "$win_zip"
+          unzip -tq "$win_zip" > /dev/null
+          mkdir -p dist-artifact
+          unzip -q "$win_zip" -d dist-artifact
+          for filename in rogue-c.exe rogue-c_original.exe README_ja.txt README_en.txt LICENSE.txt; do
+            test -s "dist-artifact/Rogue Clone III/$filename"
+          done
+          test "$(find 'dist-artifact/Rogue Clone III' -maxdepth 1 -type f | wc -l)" -eq 5
+          test -z "$(find dist-artifact -type f -iname '*.zip' -print -quit)"
+          objdump -p 'dist-artifact/Rogue Clone III/rogue-c.exe' | grep 'DLL Name:' || true
+          echo "WIN_ZIP=$win_zip" >> "$GITHUB_ENV"
+
+      # Downloading the Actions artifact requires only one unzip.
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rogue-clone-windows-x64
+          path: dist-artifact/
+          if-no-files-found: error
+
+      # Release attachments preserve make dist.win's ZIP verbatim.  Do not
+      # attach the Actions-generated artifact ZIP as a release asset.
+      - name: Stage original Windows ZIP for the Release
+        if: (github.event_name == 'push' && github.ref_type == 'tag') || inputs.release_number != ''
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release-zip
+          cp "$WIN_ZIP" dist-release-zip/
+          test -s "dist-release-zip/$(basename "$WIN_ZIP")"
+
+      - uses: actions/upload-artifact@v6
+        if: (github.event_name == 'push' && github.ref_type == 'tag') || inputs.release_number != ''
+        with:
+          name: release-windows-zip
+          path: dist-release-zip/
+          if-no-files-found: error
+          compression-level: 0
+
+  source:
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || inputs.release_number != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.target_sha || github.sha }}
+
+      - name: Make and check the selected source archive
+        env:
+          REQUESTED_RELEASE: ${{ inputs.release_number }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$REQUESTED_RELEASE" ]]; then
+            [[ "$REQUESTED_RELEASE" =~ ^[0-9]{3}$ ]] || exit 1
+            release_number="$REQUESTED_RELEASE"
+          else
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{3}$ ]] || exit 1
+            release_number="${GITHUB_REF_NAME#v}"
+          fi
+          grep -Fxq "DIST_NAME ?= rogue-clone-iii-${release_number}-src" Makefile || {
+            echo 'Makefile source version differs from release tag.' >&2; exit 1;
+          }
+          grep -Fxq "DIST_WIN_NAME ?= rogue_clone-iii.jec.${release_number}_win" Makefile.win || {
+            echo 'Makefile.win version differs from release tag.' >&2; exit 1;
+          }
+          grep -Fxq "**Rogue Clone III JEC ${release_number}**" README.md || {
+            echo 'README.md version differs from release tag.' >&2; exit 1;
+          }
+          grep -Fq "[JEC ${release_number}]" play.c || {
+            echo 'Game version display differs from release tag.' >&2; exit 1;
+          }
+          archive="rogue-clone-iii-${release_number}-src.tar.gz"
+          make ROGUE_BUILD=unix dist.src \
+            DIST_NAME="rogue-clone-iii-${release_number}-src" DIST_FILE="$archive"
+          test -s "$archive"
+          tar -tzf "$archive" > /dev/null
+          listing=$(tar -tzf "$archive")
+          for item in .github/workflows/build.yml \
+                      .github/workflows/build-core.yml \
+                      .github/workflows/prepare-release.yml \
+                      scripts/generate-homebrew-formula.py \
+                      homebrew/templates/rogue-c3.rb.in; do
+            grep -Fq "/$item" <<< "$listing" || {
+              echo "Source archive missing $item" >&2; exit 1;
+            }
+          done
+          sha256sum "$archive"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-source-tarball
+          path: rogue-clone-iii-*-src.tar.gz
+          if-no-files-found: error

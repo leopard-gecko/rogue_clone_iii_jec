@@ -198,6 +198,9 @@ DIST_CFILES = $(sort $(SRCS) windows/machdep_win.c \
 DIST_HEADERS = rogue.h jec/color.h jec/rogue_i18n.h jec/unicode_text.h \
     windows/rogue_windows.h windows/rogue_windows_console.h
 DIST_SUPPORT = Makefile Makefile.win configure LICENSE.txt README.md \
+    .github/workflows/build.yml .github/workflows/build-core.yml \
+    .github/workflows/prepare-release.yml \
+    scripts/generate-homebrew-formula.py homebrew/templates/rogue-c3.rb.in \
     README_mac_linux_ja.md README_mac_linux_en.md \
     README_windows_ja.md README_windows_en.md \
     windows/rogue-icon.rc windows/rogue-clone-iii.ico \

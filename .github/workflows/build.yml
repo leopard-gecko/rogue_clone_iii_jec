@@ -3,6 +3,8 @@ name: Build Rogue Clone III JEC
 on:
   push:
     branches: [main]
+    tags:
+      - 'v[0-9]*'
   pull_request:
   workflow_dispatch:
 
@@ -10,84 +12,153 @@ permissions:
   contents: read
 
 jobs:
-  unix:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-24.04, name: linux-x64 }
-          - { os: ubuntu-24.04-arm, name: linux-arm64 }
-          - { os: macos-15-intel, name: macos-intel }
-          - { os: macos-15, name: macos-arm64 }
+  # Normal push, PR and manual runs remain build checks.
+  build:
+    uses: ./.github/workflows/build-core.yml
+    permissions:
+      contents: read
 
-    runs-on: ${{ matrix.os }}
-
+  # A tag push also prepares the same original release files. Browser-based
+  # Prepare release uses this build-core workflow and creates its own draft.
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    concurrency:
+      # Serialize with the browser-based Prepare release for this tag.
+      group: rogue-clone-iii-release-${{ github.ref_name }}
+      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v6
-
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
+      - name: Skip if a Release already exists for this tag
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential libncurses-dev
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $TAG already exists; leaving it and its Formula untouched."
+            echo 'skip=true' >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Build
-        run: |
-          make
-          mkdir -p dist
-          cp rogue-clone dist/
-          make clean
-          make PROGRAM=rogue-clone_original SAVEFILE=rogue-clone.save SCOREFILE=rogue-clone.scores original
-          cp rogue-clone_original dist/
-
-      - uses: actions/upload-artifact@v6
+      - name: Checkout the tested source for the Homebrew template
+        if: steps.existing.outputs.skip != 'true'
+        uses: actions/checkout@v6
         with:
-          name: rogue-clone-${{ matrix.name }}
-          path: dist/
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
-  windows:
-    runs-on: windows-2025
-
-    defaults:
-      run:
-        shell: msys2 {0}
-
-    steps:
-      - name: Configure Git line endings
-        shell: pwsh
-        run: git config --global core.autocrlf input
-
-      - uses: actions/checkout@v6
-
-      - uses: msys2/setup-msys2@v2
+      - name: Download source archive
+        if: steps.existing.outputs.skip != 'true'
+        uses: actions/download-artifact@v6
         with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            make
-            zip
-            unzip
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-binutils
-            mingw-w64-ucrt-x86_64-pdcurses
+          name: release-source-tarball
+          path: release/source
 
-      - name: Build Windows distribution
+      - name: Download original Windows distribution ZIP
+        if: steps.existing.outputs.skip != 'true'
+        uses: actions/download-artifact@v6
+        with:
+          name: release-windows-zip
+          path: release/windows
+
+      - name: Verify version and original release assets
+        if: steps.existing.outputs.skip != 'true'
+        id: assets
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          set -eu
-          make dist.win
-          mkdir -p dist
-          unzip -q rogue_clone-iii.jec.005_win.zip -d dist
-          for filename in rogue-c.exe rogue-c_original.exe README_ja.txt README_en.txt LICENSE.txt; do
-            test -f "dist/Rogue Clone III/$filename"
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]{3}$ ]] || {
+            echo 'Release tag must be v followed by exactly three digits.' >&2; exit 1;
+          }
+          release_number="${TAG#v}"
+          shopt -s nullglob
+          sources=(release/source/*.tar.gz)
+          windows=(release/windows/*.zip)
+          (( ${#sources[@]} == 1 && ${#windows[@]} == 1 )) || {
+            echo 'Expected one source tar.gz and one original Windows ZIP.' >&2; exit 1;
+          }
+          source_file="${sources[0]}"
+          windows_file="${windows[0]}"
+          [[ "$(basename "$source_file")" == "rogue-clone-iii-${release_number}-src.tar.gz" ]] || exit 1
+          [[ "$(basename "$windows_file")" == "rogue_clone-iii.jec.${release_number}_win.zip" ]] || exit 1
+          tar -tzf "$source_file" > /dev/null
+          unzip -tq "$windows_file" > /dev/null
+          contents=$(tar -tzf "$source_file")
+          for item in .github/workflows/build.yml \
+                      .github/workflows/build-core.yml \
+                      .github/workflows/prepare-release.yml \
+                      scripts/generate-homebrew-formula.py \
+                      homebrew/templates/rogue-c3.rb.in \
+                      Makefile.win; do
+            grep -Fq "/$item" <<< "$contents" || {
+              echo "Source archive missing $item." >&2; exit 1;
+            }
           done
-          test "$(find 'dist/Rogue Clone III' -maxdepth 1 -type f | wc -l)" -eq 5
-          test -z "$(find dist -type f -iname '*.zip' -print -quit)"
-          objdump -p 'dist/Rogue Clone III/rogue-c.exe' | grep 'DLL Name:' || true
+          for item in rogue-c.exe rogue-c_original.exe README_ja.txt README_en.txt LICENSE.txt; do
+            unzip -Z -1 "$windows_file" | grep -Fx "Rogue Clone III/$item" > /dev/null || {
+              echo "Windows distribution missing $item." >&2; exit 1;
+            }
+          done
+          echo "source_file=$source_file" >> "$GITHUB_OUTPUT"
+          echo "windows_file=$windows_file" >> "$GITHUB_OUTPUT"
 
-      # upload-artifact creates its own ZIP. Upload the extracted directory,
-      # not rogue_clone-iii.jec.005_win.zip, to avoid a ZIP inside a ZIP.
+      - name: Generate and validate Homebrew Formula
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
+        run: |
+          set -euo pipefail
+          python3 scripts/generate-homebrew-formula.py \
+            --tag "$RELEASE_TAG" --source "$SOURCE_FILE" \
+            --output-dir homebrew-formulas
+          ruby -c homebrew-formulas/rogue-c3.rb
+
+      - name: Create draft Release if not already prepared in browser
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
+          WINDOWS_FILE: ${{ steps.assets.outputs.windows_file }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $TAG already exists; leaving it untouched."
+          else
+            gh release create "$TAG" "$SOURCE_FILE" "$WINDOWS_FILE" \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --draft \
+              --title "Rogue Clone III JEC ${TAG#v}" \
+              --notes "Rogue Clone III JEC ${TAG#v} source and Windows distribution."
+          fi
+
+      # The Formula is an Actions artifact, not an automatic update to the tap.
       - uses: actions/upload-artifact@v6
+        if: steps.existing.outputs.skip != 'true'
         with:
-          name: rogue-clone-windows-x64
-          path: dist/
+          name: homebrew-formula-${{ github.ref_name }}
+          path: homebrew-formulas/
           if-no-files-found: error
+
+      - name: Show release file hashes
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          SOURCE_FILE: ${{ steps.assets.outputs.source_file }}
+          WINDOWS_FILE: ${{ steps.assets.outputs.windows_file }}
+        run: |
+          set -euo pipefail
+          {
+            echo '### Release assets (original archives)'
+            echo '```text'
+            sha256sum "$SOURCE_FILE" "$WINDOWS_FILE"
+            echo '```'
+            echo "Homebrew Formula is available under this run's Artifacts."
+            echo 'Publish the draft Release before updating homebrew-game.'
+          } >> "$GITHUB_STEP_SUMMARY"
