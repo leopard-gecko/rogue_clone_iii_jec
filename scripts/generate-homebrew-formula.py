@@ -20,10 +20,11 @@ def main():
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
 
-    if not re.fullmatch(r"v[0-9]{3}", args.tag, flags=re.ASCII):
-        parser.error("Tag must be v followed by exactly three digits")
-    release_number = args.tag[1:]
-    source_name = f"rogue-clone-iii-{release_number}-src.tar.gz"
+    if not re.fullmatch(r"v[0-9]+", args.tag, flags=re.ASCII):
+        parser.error("Tag must be v followed by decimal digits")
+    release_number = f"{int(args.tag[1:]):03d}"
+    # Keep the tag spelling in the URL; only Homebrew version is zero-padded.
+    source_name = "rogue-clone-iii-src.tar.gz"
     if args.source.name != source_name:
         parser.error(f"Expected source name {source_name}, got {args.source.name}")
     if not args.source.is_file() or args.source.stat().st_size == 0:

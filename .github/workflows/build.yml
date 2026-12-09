@@ -66,7 +66,7 @@ jobs:
           name: release-windows-zip
           path: release/windows
 
-      - name: Verify version and original release assets
+      - name: Verify tag and original release assets
         if: steps.existing.outputs.skip != 'true'
         id: assets
         env:
@@ -76,7 +76,6 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]{3}$ ]] || {
             echo 'Release tag must be v followed by exactly three digits.' >&2; exit 1;
           }
-          release_number="${TAG#v}"
           shopt -s nullglob
           sources=(release/source/*.tar.gz)
           windows=(release/windows/*.zip)
@@ -85,8 +84,8 @@ jobs:
           }
           source_file="${sources[0]}"
           windows_file="${windows[0]}"
-          [[ "$(basename "$source_file")" == "rogue-clone-iii-${release_number}-src.tar.gz" ]] || exit 1
-          [[ "$(basename "$windows_file")" == "rogue_clone-iii.jec.${release_number}_win.zip" ]] || exit 1
+          [[ "$(basename "$source_file")" == "rogue-clone-iii-src.tar.gz" ]] || exit 1
+          [[ "$(basename "$windows_file")" == "rogue_clone-iii.jec_win.zip" ]] || exit 1
           tar -tzf "$source_file" > /dev/null
           unzip -tq "$windows_file" > /dev/null
           contents=$(tar -tzf "$source_file")

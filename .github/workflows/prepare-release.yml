@@ -79,15 +79,13 @@ jobs:
         with:
           ref: ${{ steps.check.outputs.target_sha }}
 
-      - name: Check source and binary release version
-        env:
-          RELEASE_NUMBER: ${{ steps.check.outputs.release_number }}
+      - name: Check fixed game and distribution names
         run: |
           set -euo pipefail
-          grep -Fxq "DIST_NAME ?= rogue-clone-iii-${RELEASE_NUMBER}-src" Makefile || exit 1
-          grep -Fxq "DIST_WIN_NAME ?= rogue_clone-iii.jec.${RELEASE_NUMBER}_win" Makefile.win || exit 1
-          grep -Fxq "**Rogue Clone III JEC ${RELEASE_NUMBER}**" README.md || exit 1
-          grep -Fq "[JEC ${RELEASE_NUMBER}]" play.c || exit 1
+          grep -Fxq 'DIST_NAME ?= rogue-clone-iii-src' Makefile || exit 1
+          grep -Fxq 'DIST_WIN_NAME ?= rogue_clone-iii.jec_win' Makefile.win || exit 1
+          grep -Fxq '**Rogue Clone III JEC**' README.md || exit 1
+          grep -Fq 'tektronix!zeus!tims [JEC]' play.c || exit 1
 
   build:
     needs: [check]
@@ -133,7 +131,6 @@ jobs:
         id: assets
         env:
           TAG: ${{ needs.check.outputs.tag_name }}
-          RELEASE_NUMBER: ${{ needs.check.outputs.release_number }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -144,8 +141,8 @@ jobs:
           }
           source_file="${sources[0]}"
           windows_file="${windows[0]}"
-          [[ "$(basename "$source_file")" == "rogue-clone-iii-${RELEASE_NUMBER}-src.tar.gz" ]] || exit 1
-          [[ "$(basename "$windows_file")" == "rogue_clone-iii.jec.${RELEASE_NUMBER}_win.zip" ]] || exit 1
+          [[ "$(basename "$source_file")" == "rogue-clone-iii-src.tar.gz" ]] || exit 1
+          [[ "$(basename "$windows_file")" == "rogue_clone-iii.jec_win.zip" ]] || exit 1
           tar -tzf "$source_file" > /dev/null
           unzip -tq "$windows_file" > /dev/null
           contents=$(tar -tzf "$source_file")

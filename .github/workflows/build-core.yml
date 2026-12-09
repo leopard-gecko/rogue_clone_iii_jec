@@ -81,39 +81,12 @@ jobs:
             mingw-w64-ucrt-x86_64-binutils
             mingw-w64-ucrt-x86_64-pdcurses
 
-      - name: Select release version when packaging a Release
-        env:
-          REQUESTED_RELEASE: ${{ inputs.release_number }}
-        run: |
-          set -euo pipefail
-          release_number=''
-          if [[ -n "$REQUESTED_RELEASE" ]]; then
-            [[ "$REQUESTED_RELEASE" =~ ^[0-9]{3}$ ]] || exit 1
-            release_number="$REQUESTED_RELEASE"
-          elif [[ "$GITHUB_EVENT_NAME" == 'push' && "${GITHUB_REF_TYPE:-}" == 'tag' ]]; then
-            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{3}$ ]] || exit 1
-            release_number="${GITHUB_REF_NAME#v}"
-          fi
-          if [[ -n "$release_number" ]]; then
-            grep -Fxq "DIST_WIN_NAME ?= rogue_clone-iii.jec.${release_number}_win" Makefile.win || {
-              echo "Makefile.win is not configured for JEC ${release_number}." >&2; exit 1;
-            }
-            echo "JEC_RELEASE=$release_number" >> "$GITHUB_ENV"
-          fi
-
       - name: Build and inspect Windows distribution
         run: |
           set -euo pipefail
+          # Archive names are fixed; the distribution number belongs to the tag.
           make dist.win
-          shopt -s nullglob
-          archives=(rogue_clone-iii.jec.*_win.zip)
-          (( ${#archives[@]} == 1 )) || {
-            echo "Expected exactly one Windows ZIP, found ${#archives[@]}." >&2; exit 1;
-          }
-          win_zip="${archives[0]}"
-          if [[ -n "${JEC_RELEASE:-}" ]]; then
-            [[ "$win_zip" == "rogue_clone-iii.jec.${JEC_RELEASE}_win.zip" ]] || exit 1
-          fi
+          win_zip='rogue_clone-iii.jec_win.zip'
           test -s "$win_zip"
           unzip -tq "$win_zip" > /dev/null
           mkdir -p dist-artifact
@@ -166,26 +139,15 @@ jobs:
           set -euo pipefail
           if [[ -n "$REQUESTED_RELEASE" ]]; then
             [[ "$REQUESTED_RELEASE" =~ ^[0-9]{3}$ ]] || exit 1
-            release_number="$REQUESTED_RELEASE"
           else
             [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{3}$ ]] || exit 1
-            release_number="${GITHUB_REF_NAME#v}"
           fi
-          grep -Fxq "DIST_NAME ?= rogue-clone-iii-${release_number}-src" Makefile || {
-            echo 'Makefile source version differs from release tag.' >&2; exit 1;
-          }
-          grep -Fxq "DIST_WIN_NAME ?= rogue_clone-iii.jec.${release_number}_win" Makefile.win || {
-            echo 'Makefile.win version differs from release tag.' >&2; exit 1;
-          }
-          grep -Fxq "**Rogue Clone III JEC ${release_number}**" README.md || {
-            echo 'README.md version differs from release tag.' >&2; exit 1;
-          }
-          grep -Fq "[JEC ${release_number}]" play.c || {
-            echo 'Game version display differs from release tag.' >&2; exit 1;
-          }
-          archive="rogue-clone-iii-${release_number}-src.tar.gz"
-          make ROGUE_BUILD=unix dist.src \
-            DIST_NAME="rogue-clone-iii-${release_number}-src" DIST_FILE="$archive"
+          grep -Fxq 'DIST_NAME ?= rogue-clone-iii-src' Makefile || exit 1
+          grep -Fxq 'DIST_WIN_NAME ?= rogue_clone-iii.jec_win' Makefile.win || exit 1
+          grep -Fxq '**Rogue Clone III JEC**' README.md || exit 1
+          grep -Fq 'tektronix!zeus!tims [JEC]' play.c || exit 1
+          archive='rogue-clone-iii-src.tar.gz'
+          make ROGUE_BUILD=unix dist.src DIST_FILE="$archive"
           test -s "$archive"
           tar -tzf "$archive" > /dev/null
           listing=$(tar -tzf "$archive")
@@ -203,5 +165,5 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: release-source-tarball
-          path: rogue-clone-iii-*-src.tar.gz
+          path: rogue-clone-iii-src.tar.gz
           if-no-files-found: error

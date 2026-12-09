@@ -65,7 +65,9 @@ DEFAULT_COLOR ?= 1
 DEFAULT_CURSOR ?= 0
 PROG ?=
 PROGRAM ?= rogue-clone
-DIST_NAME ?= rogue-clone-iii-005-src
+# The game and source archive name are independent of Release tags.
+# Only GitHub Releases and Homebrew carry the distribution number.
+DIST_NAME ?= rogue-clone-iii-src
 DIST_FILE ?= ../$(DIST_NAME).tar.gz
 PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
