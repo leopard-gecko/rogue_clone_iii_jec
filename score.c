@@ -439,19 +439,130 @@ void put_scores(object *monster, short other)
 	clean_up("");
 }
 
-/* Keep the original fixed-size score field, but never cut in the middle
- * of a grapheme (including combining accents or emoji sequences). */
+/* Preserve the 30-byte nickname field from Clone III.  A long UTF-8 name
+ * is also stored as Base64 at the end of the already existing 256-byte score
+ * field.  Old JEC readers ignore the suffix after @RC3's four numbers and
+ * continue showing the truncated 30-byte nickname.  The record size and the
+ * original one-row scoreboard layout do not change. */
+#define SCORE_LONG_NAME_MARKER "|N64="
+
+static const char score_b64_alphabet[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+static int score_name_is_utf8(const char *name, size_t len)
+{
+    size_t at = 0, bytes;
+
+    while (at < len) {
+        unsigned char ch = (unsigned char) name[at];
+        /* Avoid inserting terminal controls into a score screen. */
+        if (ch < 0x20 || ch == 0x7f) {
+            return 0;
+        }
+        bytes = jrogue_utf8_scalar_length(name + at, len - at);
+        if (!bytes) {
+            return 0;
+        }
+        at += bytes;
+    }
+    return 1;
+}
+
+static void append_score_long_name(char *line, const char *name)
+{
+    size_t len, used, encoded, i, j;
+    const size_t marker_len = sizeof(SCORE_LONG_NAME_MARKER) - 1;
+    unsigned char a, b, c;
+
+    if (!name) return;
+    len = strlen(name);
+    if (len <= SCORE_NAME_LEN || len > MAX_OPT_LEN ||
+        !score_name_is_utf8(name, len)) return;
+
+    used = strlen(line);
+    encoded = ((len + 2) / 3) * 4;
+    /* Byte 255 remains NUL, just as in the existing fixed-size record. */
+    if (used + marker_len + encoded >= SCORE_LINE_LEN) return;
+
+    memcpy(line + used, SCORE_LONG_NAME_MARKER, marker_len);
+    j = used + marker_len;
+    for (i = 0; i < len; i += 3) {
+        a = (unsigned char) name[i];
+        b = i + 1 < len ? (unsigned char) name[i + 1] : 0;
+        c = i + 2 < len ? (unsigned char) name[i + 2] : 0;
+        line[j++] = score_b64_alphabet[a >> 2];
+        line[j++] = score_b64_alphabet[((a & 3) << 4) | (b >> 4)];
+        line[j++] = i + 1 < len ?
+            score_b64_alphabet[((b & 15) << 2) | (c >> 6)] : '=';
+        line[j++] = i + 2 < len ? score_b64_alphabet[c & 63] : '=';
+    }
+    line[j] = 0;
+}
+
+static int score_b64_value(unsigned char ch)
+{
+    const char *value = strchr(score_b64_alphabet, ch);
+    return value ? (int) (value - score_b64_alphabet) : -1;
+}
+
+/* Return zero on a malformed suffix and keep the original nickname instead.
+ * The output is limited to the same MAX_OPT_LEN as the in-game name editor. */
+static int decode_score_long_name(char *out, const char *reason)
+{
+    const char *encoded = strstr(reason, SCORE_LONG_NAME_MARKER);
+    size_t len = 0, i, n = 0;
+    int a, b, c, d, final_block;
+
+    if (!encoded) return 0;
+    encoded += sizeof(SCORE_LONG_NAME_MARKER) - 1;
+    while (len < ((MAX_OPT_LEN + 2) / 3) * 4 + 1 &&
+           encoded[len] && encoded[len] != ' ') {
+        len++;
+    }
+    if (!len || len % 4 || len > ((MAX_OPT_LEN + 2) / 3) * 4 ||
+        (encoded[len] && encoded[len] != ' ')) return 0;
+
+    for (i = 0; i < len; i += 4) {
+        a = score_b64_value((unsigned char) encoded[i]);
+        b = score_b64_value((unsigned char) encoded[i + 1]);
+        c = encoded[i + 2] == '=' ? -2 :
+            score_b64_value((unsigned char) encoded[i + 2]);
+        d = encoded[i + 3] == '=' ? -2 :
+            score_b64_value((unsigned char) encoded[i + 3]);
+        final_block = (i + 4 == len);
+        if (a < 0 || b < 0 || c == -1 || d == -1 ||
+            (c == -2 && d != -2) ||
+            (!final_block && (c == -2 || d == -2)) ||
+            (c == -2 && (b & 15)) || (d == -2 && c >= 0 && (c & 3)))
+            return 0;
+        if (n >= MAX_OPT_LEN) return 0;
+        out[n++] = (char) ((a << 2) | (b >> 4));
+        if (c >= 0) {
+            if (n >= MAX_OPT_LEN) return 0;
+            out[n++] = (char) ((b << 4) | (c >> 2));
+            if (d >= 0) {
+                if (n >= MAX_OPT_LEN) return 0;
+                out[n++] = (char) ((c << 6) | d);
+            }
+        }
+    }
+    if (n <= SCORE_NAME_LEN || !score_name_is_utf8(out, n)) return 0;
+    out[n] = 0;
+    return 1;
+}
+
+/* Never cut in the middle of a grapheme, even in the legacy name field. */
 static void copy_score_name_utf8(char *dest, const char *src)
 {
-	size_t bytes;
+    size_t bytes;
 
-	if (!src) {
-		dest[0] = 0;
-		return;
-	}
-	bytes = jrogue_text_prefix(src, SCORE_NAME_LEN);
-	memcpy(dest, src, bytes);
-	dest[bytes] = 0;
+    if (!src) {
+        dest[0] = 0;
+        return;
+    }
+    bytes = jrogue_text_prefix(src, SCORE_NAME_LEN);
+    memcpy(dest, src, bytes);
+    dest[bytes] = 0;
 }
 
 void insert_score(char scores[][SCORE_LINE_LEN+2], char n_names[][SCORE_NAME_LEN+1], char *n_name, short rank, short n, object *monster, int other)
@@ -470,6 +581,7 @@ void insert_score(char scores[][SCORE_LINE_LEN+2], char n_names[][SCORE_NAME_LEN
 	(void) snprintf(buf, sizeof(buf), "%2d    %6ld   %s: @RC3:%d:%d:%c:%d",
 		rank+1, rogue.gold, login_name, other, max_level,
 		(other ? '-' : monster->m_char), ((other != WIN) && has_amulet()) ? 1 : 0);
+	append_score_long_name(buf, n_name);
 	for (i = strlen(buf); i < SCORE_LINE_LEN - 1; i++) {
 		buf[i] = ' ';
 	}
@@ -638,6 +750,8 @@ void nickize(char *buf, char *score, char *n_name)
 	int other, level, amulet;
 	char mchar;
 	char rbuf[ROGUE_DESC_LEN];
+	char long_name[MAX_OPT_LEN + 1];
+	char *display_name = n_name;
 
 	while ((i < SCORE_LINE_LEN) && score[i] && (score[i] != ':')) {
 		i++;
@@ -656,12 +770,15 @@ void nickize(char *buf, char *score, char *n_name)
 		mchar = 0;
 		if (sscanf(reason, "@RC3:%d:%d:%c:%d", &other, &level, &mchar, &amulet) >= 3) {
 			format_score_reason(rbuf, sizeof(rbuf), other, level, mchar, amulet);
+			if (decode_score_long_name(long_name, reason)) {
+				display_name = long_name;
+			}
 			/* When the optional nickname is empty, use only the login-name
 			 * field preceding the colon.  The @RC3 marker is internal data,
 			 * not part of the printable name or cause of death. */
 			(void) snprintf(buf, ROGUE_DESC_LEN, "%.*s%.*s: %s", 15, score,
-				(n_name[0] ? (int)strlen(n_name) : (int)i - 15),
-				(n_name[0] ? n_name : score + 15), rbuf);
+				(display_name[0] ? (int)strlen(display_name) : (int)i - 15),
+				(display_name[0] ? display_name : score + 15), rbuf);
 			buf[ROGUE_DESC_LEN - 1] = 0;
 			return;
 		}

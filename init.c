@@ -436,6 +436,11 @@ void env_get_value(char **s, char *e, boolean add_blank)
 			break;
 		}
 	}
+	/* The name option may end at a UTF-8/emoji boundary when the byte
+	 * limit is reached; never store half of a character or grapheme. */
+	if (s == &nick_name) {
+		i = (short) jrogue_text_prefix(t, (size_t) i);
+	}
 	*s = md_malloc(MAX_OPT_LEN + 2);
 	(void) strncpy(*s, t, i);
 	if (add_blank) {
