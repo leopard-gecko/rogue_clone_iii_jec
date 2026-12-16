@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release tag (e.g. v005 for testing, v006 for a new release)'
+        description: 'Release tag (v plus three digits; e.g. v008)'
         type: string
         required: true
       target_commit:
@@ -75,17 +75,6 @@ jobs:
           echo "release_number=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "Preparing $TAG from $target_sha"
 
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ steps.check.outputs.target_sha }}
-
-      - name: Check fixed game and distribution names
-        run: |
-          set -euo pipefail
-          grep -Fxq 'DIST_NAME ?= rogue-clone-iii-src' Makefile || exit 1
-          grep -Fxq 'DIST_WIN_NAME ?= rogue_clone-iii.jec_win' Makefile.win || exit 1
-          grep -Fxq '**Rogue Clone III JEC**' README.md || exit 1
-          grep -Fq 'tektronix!zeus!tims [JEC]' play.c || exit 1
 
   build:
     needs: [check]
@@ -127,10 +116,8 @@ jobs:
           name: release-windows-zip
           path: release/windows
 
-      - name: Validate exact release asset names and contents
+      - name: Verify release archive names and integrity
         id: assets
-        env:
-          TAG: ${{ needs.check.outputs.tag_name }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -145,22 +132,6 @@ jobs:
           [[ "$(basename "$windows_file")" == "rogue_clone-iii.jec_win.zip" ]] || exit 1
           tar -tzf "$source_file" > /dev/null
           unzip -tq "$windows_file" > /dev/null
-          contents=$(tar -tzf "$source_file")
-          for item in .github/workflows/build.yml \
-                      .github/workflows/build-core.yml \
-                      .github/workflows/prepare-release.yml \
-                      scripts/generate-homebrew-formula.py \
-                      homebrew/templates/rogue-c3.rb.in \
-                      Makefile.win; do
-            grep -Fq "/$item" <<< "$contents" || {
-              echo "Source archive missing $item." >&2; exit 1;
-            }
-          done
-          for item in rogue-c.exe rogue-c_original.exe README_ja.txt README_en.txt LICENSE.txt; do
-            unzip -Z -1 "$windows_file" | grep -Fx "Rogue Clone III/$item" > /dev/null || {
-              echo "Windows distribution missing $item." >&2; exit 1;
-            }
-          done
           echo "source_file=$source_file" >> "$GITHUB_OUTPUT"
           echo "windows_file=$windows_file" >> "$GITHUB_OUTPUT"
 

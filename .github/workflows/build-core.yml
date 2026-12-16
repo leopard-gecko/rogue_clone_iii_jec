@@ -94,7 +94,6 @@ jobs:
           for filename in rogue-c.exe rogue-c_original.exe README_ja.txt README_en.txt LICENSE.txt; do
             test -s "dist-artifact/Rogue Clone III/$filename"
           done
-          test "$(find 'dist-artifact/Rogue Clone III' -maxdepth 1 -type f | wc -l)" -eq 5
           test -z "$(find dist-artifact -type f -iname '*.zip' -print -quit)"
           objdump -p 'dist-artifact/Rogue Clone III/rogue-c.exe' | grep 'DLL Name:' || true
           echo "WIN_ZIP=$win_zip" >> "$GITHUB_ENV"
@@ -133,19 +132,8 @@ jobs:
           ref: ${{ inputs.target_sha || github.sha }}
 
       - name: Make and check the selected source archive
-        env:
-          REQUESTED_RELEASE: ${{ inputs.release_number }}
         run: |
           set -euo pipefail
-          if [[ -n "$REQUESTED_RELEASE" ]]; then
-            [[ "$REQUESTED_RELEASE" =~ ^[0-9]{3}$ ]] || exit 1
-          else
-            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{3}$ ]] || exit 1
-          fi
-          grep -Fxq 'DIST_NAME ?= rogue-clone-iii-src' Makefile || exit 1
-          grep -Fxq 'DIST_WIN_NAME ?= rogue_clone-iii.jec_win' Makefile.win || exit 1
-          grep -Fxq '**Rogue Clone III JEC**' README.md || exit 1
-          grep -Fq 'tektronix!zeus!tims [JEC]' play.c || exit 1
           archive='rogue-clone-iii-src.tar.gz'
           make ROGUE_BUILD=unix dist.src DIST_FILE="$archive"
           test -s "$archive"

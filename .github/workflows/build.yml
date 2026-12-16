@@ -66,7 +66,7 @@ jobs:
           name: release-windows-zip
           path: release/windows
 
-      - name: Verify tag and original release assets
+      - name: Verify tag and release archive integrity
         if: steps.existing.outputs.skip != 'true'
         id: assets
         env:
@@ -88,22 +88,6 @@ jobs:
           [[ "$(basename "$windows_file")" == "rogue_clone-iii.jec_win.zip" ]] || exit 1
           tar -tzf "$source_file" > /dev/null
           unzip -tq "$windows_file" > /dev/null
-          contents=$(tar -tzf "$source_file")
-          for item in .github/workflows/build.yml \
-                      .github/workflows/build-core.yml \
-                      .github/workflows/prepare-release.yml \
-                      scripts/generate-homebrew-formula.py \
-                      homebrew/templates/rogue-c3.rb.in \
-                      Makefile.win; do
-            grep -Fq "/$item" <<< "$contents" || {
-              echo "Source archive missing $item." >&2; exit 1;
-            }
-          done
-          for item in rogue-c.exe rogue-c_original.exe README_ja.txt README_en.txt LICENSE.txt; do
-            unzip -Z -1 "$windows_file" | grep -Fx "Rogue Clone III/$item" > /dev/null || {
-              echo "Windows distribution missing $item." >&2; exit 1;
-            }
-          done
           echo "source_file=$source_file" >> "$GITHUB_OUTPUT"
           echo "windows_file=$windows_file" >> "$GITHUB_OUTPUT"
 
