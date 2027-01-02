@@ -43,11 +43,6 @@ char *rogue_language_code(void);
 char *rogue_str(char *en, char *ja);
 
 #define EN(en, ja) rogue_str((char *)(en), (char *)(ja))
-#if DEFAULT_JAPANESE
-#define EN_STATIC(en, ja) ja
-#else
-#define EN_STATIC(en, ja) en
-#endif
 #define JP(s) (rogue_lang_is_japanese ? (s) : "")
 
 #define ROGUE_MORE EN("-more-", " --続く-- ")

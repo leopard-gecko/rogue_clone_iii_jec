@@ -22,7 +22,7 @@ short wand_material_id[WANDS];
 short ring_gem_id[RINGS];
 short scroll_title_syllable_count[SCROLS];
 short scroll_title_syllables[SCROLS][MAX_SCROLL_TITLE_SYLLABLES];
-char *press_space = EN_STATIC(" --press space to continue--", " --スペースで続く-- ");
+char *press_space;
 
 
 static void copy_id_title(char dest[ID_TITLE_SIZE], const char *src)
@@ -49,56 +49,11 @@ static void cat_id_title(char dest[ID_TITLE_SIZE], const char *src)
 }
 
 
-char *wand_materials[WAND_MATERIALS] = {
-	EN_STATIC("steel ", "鋼鉄"),
-	EN_STATIC("bronze ", "青銅"),
-	EN_STATIC("gold ", "金"),
-	EN_STATIC("silver ", "銀"),
-	EN_STATIC("copper ", "銅"),
-	EN_STATIC("nickel ", "ニッケル"),
-	EN_STATIC("cobalt ", "コバルト"),
-	EN_STATIC("tin ", "すず"),
-	EN_STATIC("iron ", "鉄"),
-	EN_STATIC("magnesium ", "マグネシウム"),
-	EN_STATIC("chrome ", "クロム"),
-	EN_STATIC("carbon ", "炭素"),
-	EN_STATIC("platinum ", "プラチナ"),
-	EN_STATIC("silicon ", "シリコン"),
-	EN_STATIC("titanium ", "チタン"),
+/* Populated from the single translation table in jec/language.c. */
+char *wand_materials[WAND_MATERIALS];
 
-	EN_STATIC("teak ", "チーク"),
-	EN_STATIC("oak ", "樫"),
-	EN_STATIC("cherry ", "桜"),
-	EN_STATIC("birch ", "白樺"),
-	EN_STATIC("pine ", "松"),
-	EN_STATIC("cedar ", "杉"),
-	EN_STATIC("redwood ", "セコイア"),
-	EN_STATIC("balsa ", "バルサ"),
-	EN_STATIC("ivory ", "象牙"),
-	EN_STATIC("walnut ", "くるみ"),
-	EN_STATIC("maple ", "かえで"),
-	EN_STATIC("mahogany ", "マホガニー"),
-	EN_STATIC("elm ", "にれ"),
-	EN_STATIC("palm ", "やし"),
-	EN_STATIC("wooden ", "木")
-};
-
-char *gems[GEMS] = {
-	EN_STATIC("diamond ", "ダイヤ "),
-	EN_STATIC("stibotantalite ", "安タンタル石 "),
-	EN_STATIC("lapis-lazuli ", "るり "),
-	EN_STATIC("ruby ", "ルビー "),
-	EN_STATIC("emerald ", "エメラルド "),
-	EN_STATIC("sapphire ", "サファイア "),
-	EN_STATIC("amethyst ", "アメジスト "),
-	EN_STATIC("quartz ", "水晶 "),
-	EN_STATIC("tiger-eye ", "虎目石 "),
-	EN_STATIC("opal ", "オパール "),
-	EN_STATIC("agate ", "めのう "),
-	EN_STATIC("turquoise ", "トルコ石 "),
-	EN_STATIC("pearl ", "真珠 "),
-	EN_STATIC("garnet ", "ざくろ石 ")
-};
+/* Populated from the single translation table in jec/language.c. */
+char *gems[GEMS];
 
 char *syllables_en[MAXSYLLABLES] = {
 	"blech ", "foo ", "barf ", "rech ", "bar ", "blech ",
@@ -127,55 +82,56 @@ struct id_com_s {
 	char *com_desc;
 };
 
+/* Command keys stay here; descriptions are assigned from com_desc_en/ja. */
 struct id_com_s com_id_tab[COMS] = {
-	{'?',	EN_STATIC("?       prints help", "?       ヘルプを表示する")},
-	{'r',	EN_STATIC("r       read scroll", "r       巻き物を読む")},
-	{'/',	EN_STATIC("/       identify object", "/       画面の文字を調べる")},
-	{'e',	EN_STATIC("e       eat food", "e       食べ物を食べる")},
-	{'h',	EN_STATIC("h       left ", "h       左")},
-	{'w',	EN_STATIC("w       wield a weapon", "w       武器を手に持つ")},
-	{'j',	EN_STATIC("j       down", "j       下")},
-	{'W',	EN_STATIC("W       wear armor", "W       よろいを着る")},
-	{'k',	EN_STATIC("k       up", "k       上")},
-	{'T',	EN_STATIC("T       take armor off", "T       よろいを脱ぐ")},
-	{'l',	EN_STATIC("l       right", "l       右")},
-	{'P',	EN_STATIC("P       put on ring", "P       指輪をはめる")},
-	{'y',	EN_STATIC("y       up & left", "y       左上")},
-	{'R',	EN_STATIC("R       remove ring", "R       指輪をはずす")},
-	{'u',	EN_STATIC("u       up & right", "u       右上")},
-	{'d',	EN_STATIC("d       drop object", "d       持ちものを落とす")},
-	{'b',	EN_STATIC("b       down & left", "b       左下")},
-	{'c',	EN_STATIC("c       call object", "c       呼び名をつける")},
-	{'n',	EN_STATIC("n       down & right", "n       右下")},
-	{0,	EN_STATIC("<SHIFT><dir>: run that way", "<SHIFT><方角>: 進み続ける")},
-	{')',	EN_STATIC(")       print current weapon", ")       現在の武器を見る")},
-	{0,	EN_STATIC("<CTRL><dir>: run till adjacent", "<CTRL><方角>: 見つけるまで進む")},
-	{']',	EN_STATIC("]       print current armor", "]       現在のよろいを見る")},
-	{'f',	EN_STATIC("f<dir>  fight till death or near death", "f<方角>  危なくなるまで戦う")},
-	{'=',	EN_STATIC("=       print current rings", "=       現在の指輪を見る")},
-	{'t',	EN_STATIC("t<dir>  throw something", "t<方角>  物を投げる")},
-	{'\001',	EN_STATIC("^A      print Hp-raise average", "^A      体力上昇率を見る")},
-	{'m',	EN_STATIC("m<dir>  move onto without picking up", "m<方角>  拾わず上に乗る")},
-	{'z',	EN_STATIC("z<dir>  zap a wand in a direction", "z<方角>  魔法の棒を振る")},
-	{'o',	EN_STATIC("o       examine/set options", "o       オプション表示・設定")},
-	{'^',	EN_STATIC("^<dir>  identify trap type", "^<方角>  わなの種類を調べる")},
-	{'\022',	EN_STATIC("^R      redraw screen", "^R      画面を描き直す")},
-	{'&',	EN_STATIC("&       save screen into 'rogue.screen'", "&       画面をファイルへ保存")},
-	{'s',	EN_STATIC("s       search for trap/secret door", "s       わなや隠し扉を探す")},
-	{'\020',	EN_STATIC("^P      repeat last message", "^P      最後のメッセージを再表示")},
-	{'>',	EN_STATIC(">       go down a staircase", ">       階段を降りる")},
-	{'\033',	EN_STATIC("^[      cancel command", "^[      コマンドを中止")},
-	{'<',	EN_STATIC("<       go up a staircase", "<       階段を登る")},
-	{'S',	EN_STATIC("S       save game", "S       セーブして終了")},
-	{'.',	EN_STATIC(".       rest for a turn", ".       その場で休む")},
-	{'Q',	EN_STATIC("Q       quit", "Q       ゲームを中止")},
-	{',',	EN_STATIC(",       pick something up", ",       足元のものを拾う")},
-	{'!',	EN_STATIC("!       shell escape", "!       シェルを実行")},
-	{'i',	EN_STATIC("i       inventory", "i       持ちものを見る")},
-	{'F',	EN_STATIC("F<dir>  fight till either of you dies", "F<方角>  どちらか倒れるまで戦う")},
-	{'I',	EN_STATIC("I       inventory single item", "I       1つの持ちものを見る")},
-	{'v',	EN_STATIC("v       print version number", "v       バージョン情報")},
-	{'q',	EN_STATIC("q       quaff potion", "q       水薬を飲む")}
+	{'?',	(char *) 0},
+	{'r',	(char *) 0},
+	{'/',	(char *) 0},
+	{'e',	(char *) 0},
+	{'h',	(char *) 0},
+	{'w',	(char *) 0},
+	{'j',	(char *) 0},
+	{'W',	(char *) 0},
+	{'k',	(char *) 0},
+	{'T',	(char *) 0},
+	{'l',	(char *) 0},
+	{'P',	(char *) 0},
+	{'y',	(char *) 0},
+	{'R',	(char *) 0},
+	{'u',	(char *) 0},
+	{'d',	(char *) 0},
+	{'b',	(char *) 0},
+	{'c',	(char *) 0},
+	{'n',	(char *) 0},
+	{0,	(char *) 0},
+	{')',	(char *) 0},
+	{0,	(char *) 0},
+	{']',	(char *) 0},
+	{'f',	(char *) 0},
+	{'=',	(char *) 0},
+	{'t',	(char *) 0},
+	{'\001',	(char *) 0},
+	{'m',	(char *) 0},
+	{'z',	(char *) 0},
+	{'o',	(char *) 0},
+	{'^',	(char *) 0},
+	{'\022',	(char *) 0},
+	{'&',	(char *) 0},
+	{'s',	(char *) 0},
+	{'\020',	(char *) 0},
+	{'>',	(char *) 0},
+	{'\033',	(char *) 0},
+	{'<',	(char *) 0},
+	{'S',	(char *) 0},
+	{'.',	(char *) 0},
+	{'Q',	(char *) 0},
+	{',',	(char *) 0},
+	{'!',	(char *) 0},
+	{'i',	(char *) 0},
+	{'F',	(char *) 0},
+	{'I',	(char *) 0},
+	{'v',	(char *) 0},
+	{'q',	(char *) 0}
 };
 
 static char *com_desc_en[COMS] = {

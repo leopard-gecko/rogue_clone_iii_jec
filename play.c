@@ -17,7 +17,7 @@ static char sccsid[] __attribute__((unused)) = "@(#)play.c	5.1 (Berkeley) 11/25/
 #include "rogue.h"
 
 boolean interrupted = 0;
-char *unknown_command = EN_STATIC("unknown command", "コマンドが違います。");
+char *unknown_command;
 
 extern short party_room, bear_trap;
 extern char hit_message[];

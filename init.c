@@ -31,7 +31,7 @@ boolean passgo = DEFAULT_PASSGO;
 boolean show_cursor = DEFAULT_CURSOR;
 boolean use_color = DEFAULT_COLOR;
 char *error_file = "rogue.esave";
-char *byebye_string = EN_STATIC("Okay, bye bye!", "了解、またね！");
+char *byebye_string;
 
 extern char *fruit;
 extern char *save_file;

@@ -21,7 +21,7 @@ char msgs[NMESSAGES][ROGUE_DESC_LEN] = {"", "", "", "", ""};
 short msg_col = 0, imsg = -1;
 boolean msg_cleared = 1, rmsg = 0;
 char hunger_str[8] = "";
-char *more = EN_STATIC("-more-", " --続く-- ");
+char *more;
 
 extern boolean cant_int, did_int, interrupted, save_is_interactive;
 extern short add_strength;

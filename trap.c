@@ -21,20 +21,8 @@ boolean trap_door = 0;
 short bear_trap = 0;
 
 
-char *trap_strings[TRAPS * 2] = {
-	EN_STATIC("trap door", "落とし戸のわな"),
-			EN_STATIC("you fell down a trap", "わなの中に落ちた"),
-	EN_STATIC("bear trap", "とらばさみのわな"),
-			EN_STATIC("you are caught in a bear trap", "とらばさみのわなにつかまった"),
-	EN_STATIC("teleport trap", "テレポートのわな"),
-			EN_STATIC("teleport", "テレポートしてしまった"),
-	EN_STATIC("poison dart trap", "毒投げ矢のわな"),
-			EN_STATIC("a small dart just hit you in the shoulder", "小さな投げ矢が飛んできて、肩にささった"),
-	EN_STATIC("sleeping gas trap", "眠りガスのわな"),
-			EN_STATIC("a strange white mist envelops you and you fall asleep", "不思議な白いもやにつつまれ、眠り込んでしまった"),
-	EN_STATIC("rust trap", "さびつきのわな"),
-			EN_STATIC("a gush of water hits you on the head", "ほとばしる水が頭から浴びせられた。")
-};
+/* The localized names and messages live in jec/language.c. */
+char *trap_strings[TRAPS * 2];
 
 extern short cur_level, party_room;
 extern char *new_level_message;

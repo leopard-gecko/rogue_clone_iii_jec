@@ -25,8 +25,7 @@ boolean see_invisible = 0;
 short extra_hp = 0;
 boolean detect_monster = 0;
 boolean con_mon = 0;
-char *strange_feeling = EN_STATIC("you have a strange feeling for a moment, then it passes",
-	"不思議な気分におそわれたが、すぐに消えていった。");
+char *strange_feeling;
 
 extern short bear_trap;
 extern char hunger_str[];

@@ -18,7 +18,7 @@ static char sccsid[] __attribute__((unused)) = "@(#)move.c	5.1 (Berkeley) 11/25/
 
 short m_moves = 0;
 boolean jump = DEFAULT_JUMP;
-char *you_can_move_again = EN_STATIC("you can move again", "また動けるようになった。");
+char *you_can_move_again;
 
 extern short cur_room, halluc, blind, levitate;
 extern short cur_level, max_level;

@@ -16,8 +16,7 @@ static char sccsid[] __attribute__((unused)) = "@(#)pack.c	5.1 (Berkeley) 11/25/
 
 #include "rogue.h"
 
-char *curse_message = EN_STATIC("you can't, it appears to be cursed",
-	"呪われているので、それはできない。");
+char *curse_message;
 
 extern short levitate;
 

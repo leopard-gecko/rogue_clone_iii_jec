@@ -16,8 +16,8 @@ static char sccsid[] __attribute__((unused)) = "@(#)ring.c	5.1 (Berkeley) 11/25/
 
 #include "rogue.h"
 
-char *left_or_right = EN_STATIC("left or right hand?", "左手(L)、それとも右手(R)？");
-char *no_ring = EN_STATIC("there's no ring on that hand", "そちらの手には指輪をしていない。");
+char *left_or_right;
+char *no_ring;
 short stealthy;
 short r_rings;
 short add_strength;

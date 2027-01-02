@@ -19,34 +19,8 @@ static char sccsid[] __attribute__((unused)) = "@(#)monster.c	5.1 (Berkeley) 11/
 object level_monsters;
 boolean mon_disappeared;
 
-char *m_names[] = {
-	EN_STATIC("aquator", "水の怪物"),
-	EN_STATIC("bat", "こうもり"),
-	EN_STATIC("centaur", "ケンタウロス"),
-	EN_STATIC("dragon", "ドラゴン"),
-	EN_STATIC("emu", "エミュー"),
-	EN_STATIC("venus fly-trap", "ハエトリグサ"),
-	EN_STATIC("griffin", "グリフィン"),
-	EN_STATIC("hobgoblin", "ホブゴブリン"),
-	EN_STATIC("ice monster", "氷の怪物"),
-	EN_STATIC("jabberwock", "ジャバウォック"),
-	EN_STATIC("kestrel", "はやぶさ"),
-	EN_STATIC("leprechaun", "レプラコーン"),
-	EN_STATIC("medusa", "メデューサ"),
-	EN_STATIC("nymph", "ニンフ"),
-	EN_STATIC("orc", "オーク"),
-	EN_STATIC("phantom", "幽霊"),
-	EN_STATIC("quagga", "半シマウマ"),
-	EN_STATIC("rattlesnake", "がらがらへび"),
-	EN_STATIC("snake", "へび"),
-	EN_STATIC("troll", "トロル"),
-	EN_STATIC("black unicorn", "黒ユニコーン"),
-	EN_STATIC("vampire", "ヴァンパイア"),
-	EN_STATIC("wraith", "死霊"),
-	EN_STATIC("xeroc", "ゼロック"),
-	EN_STATIC("yeti", "イエティ"),
-	EN_STATIC("zombie", "ゾンビ")
-};
+/* Translated names are assigned by rogue_apply_language() at startup. */
+char *m_names[MONSTERS];
 
 object mon_tab[MONSTERS] = {
 	{(ASLEEP|WAKENS|WANDERS|RUSTS),"0d0",25,'A',20,9,18,100,0,0,0,0,0, .next_object = (object *) 0},

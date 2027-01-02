@@ -36,86 +36,88 @@ fighter rogue = {
 	INIT_MOVES	/* moves */
 };
 
+/* Prices and identification states remain here; translated labels are set
+ * by rogue_apply_language() before the game uses these tables. */
 struct id id_potions[POTIONS] = {
-{100, EN_STATIC("blue \0                           ", "青い\0                            "), EN_STATIC("of increase strength ", "強さが増す"), 0},
-{250, EN_STATIC("red \0                            ", "赤い\0                            "), EN_STATIC("of restore strength ", "強さが元にもどる"), 0},
-{100, EN_STATIC("green \0                          ", "緑の\0                            "), EN_STATIC("of healing ", "傷を治す"), 0},
-{200, EN_STATIC("grey \0                           ", "灰色の\0                          "), EN_STATIC("of extra healing ", "とてもよく傷を治す"), 0},
- {10, EN_STATIC("brown \0                          ", "茶色の\0                          "), EN_STATIC("of poison ", "毒の"), 0},
-{300, EN_STATIC("clear \0                          ", "透明な\0                          "), EN_STATIC("of raise level ", "レベルが上がる"), 0},
- {10, EN_STATIC("pink \0                           ", "ピンクの\0                        "), EN_STATIC("of blindness ", "目が見えなくなる"), 0},
- {25, EN_STATIC("white \0                          ", "白い\0                            "), EN_STATIC("of hallucination ", "幻覚をおこす"), 0},
-{100, EN_STATIC("purple \0                         ", "紫の\0                            "), EN_STATIC("of detect monster ", "怪物探知の"), 0},
-{100, EN_STATIC("black \0                          ", "黒い\0                            "), EN_STATIC("of detect things ", "物品探知の"), 0},
- {10, EN_STATIC("yellow \0                         ", "黄色い\0                          "), EN_STATIC("of confusion ", "頭が混乱する"), 0},
- {80, EN_STATIC("plaid \0                          ", "チェック柄の\0                    "), EN_STATIC("of levitation ", "空中に浮きあがる"), 0},
-{150, EN_STATIC("burgundy \0                       ", "赤紫の\0                          "), EN_STATIC("of haste self ", "素早くなる"), 0},
-{145, EN_STATIC("beige \0                          ", "ベージュ色の\0                    "), EN_STATIC("of see invisible ", "見えないものが見える"), 0}
+{100, "", (char *) 0, 0},
+{250, "", (char *) 0, 0},
+{100, "", (char *) 0, 0},
+{200, "", (char *) 0, 0},
+ {10, "", (char *) 0, 0},
+{300, "", (char *) 0, 0},
+ {10, "", (char *) 0, 0},
+ {25, "", (char *) 0, 0},
+{100, "", (char *) 0, 0},
+{100, "", (char *) 0, 0},
+ {10, "", (char *) 0, 0},
+ {80, "", (char *) 0, 0},
+{150, "", (char *) 0, 0},
+{145, "", (char *) 0, 0}
 };
 
 struct id id_scrolls[SCROLS] = {
-{505, "                                   ", EN_STATIC("of protect armor ", "よろいを守る"), 0},
-{200, "                                   ", EN_STATIC("of hold monster ", "怪物を封じこめる"), 0},
-{235, "                                   ", EN_STATIC("of enchant weapon ", "武器に魔法をかける"), 0},
-{235, "                                   ", EN_STATIC("of enchant armor ", "よろいに魔法をかける"), 0},
-{175, "                                   ", EN_STATIC("of identify ", "持ちものの種類がわかる"), 0},
-{190, "                                   ", EN_STATIC("of teleportation ", "テレポートする"), 0},
- {25, "                                   ", EN_STATIC("of sleep ", "眠りにおちる"), 0},
-{610, "                                   ", EN_STATIC("of scare monster ", "怪物を怖がらせる"), 0},
-{210, "                                   ", EN_STATIC("of remove curse ", "のろいを解く"), 0},
- {80, "                                   ", EN_STATIC("of create monster ", "怪物を作りだす"),0},
- {25, "                                   ", EN_STATIC("of aggravate monster ", "怪物を怒らせる"),0},
-{180, "                                   ", EN_STATIC("of magic mapping ", "魔法の地図の"), 0},
- {90, "                                   ", EN_STATIC("of confuse monster ", "怪物を混乱させる"), 0}
+{505, "                                   ", (char *) 0, 0},
+{200, "                                   ", (char *) 0, 0},
+{235, "                                   ", (char *) 0, 0},
+{235, "                                   ", (char *) 0, 0},
+{175, "                                   ", (char *) 0, 0},
+{190, "                                   ", (char *) 0, 0},
+ {25, "                                   ", (char *) 0, 0},
+{610, "                                   ", (char *) 0, 0},
+{210, "                                   ", (char *) 0, 0},
+ {80, "                                   ", (char *) 0,0},
+ {25, "                                   ", (char *) 0,0},
+{180, "                                   ", (char *) 0, 0},
+ {90, "                                   ", (char *) 0, 0}
 };
 
 struct id id_weapons[WEAPONS] = {
-	{150, EN_STATIC("short bow ", "短弓"), "", 0},
-	  {8, EN_STATIC("darts ", "投げ矢"), "", 0},
-	 {15, EN_STATIC("arrows ", "矢"), "", 0},
-	 {27, EN_STATIC("daggers ", "短剣"), "", 0},
-	 {35, EN_STATIC("shurikens ", "手裏剣"), "", 0},
-	{360, EN_STATIC("mace ", "つちほこ"), "", 0},
-	{470, EN_STATIC("long sword ", "長い剣"), "", 0},
-	{580, EN_STATIC("two-handed sword ", "両手持ちの剣"), "", 0}
+	{150, "", "", 0},
+	  {8, "", "", 0},
+	 {15, "", "", 0},
+	 {27, "", "", 0},
+	 {35, "", "", 0},
+	{360, "", "", 0},
+	{470, "", "", 0},
+	{580, "", "", 0}
 };
 
 struct id id_armors[ARMORS] = {
-	{300, EN_STATIC("leather armor ", "革のよろい"), "", (UNIDENTIFIED)},
-	{300, EN_STATIC("ring mail ", "鉄環のよろい"), "", (UNIDENTIFIED)},
-	{400, EN_STATIC("scale mail ", "鱗のよろい"), "", (UNIDENTIFIED)},
-	{500, EN_STATIC("chain mail ", "鎖のよろい"), "", (UNIDENTIFIED)},
-	{600, EN_STATIC("banded mail ", "鉄片のよろい"), "", (UNIDENTIFIED)},
-	{600, EN_STATIC("splint mail ", "帯金のよろい"), "", (UNIDENTIFIED)},
-	{700, EN_STATIC("plate mail ", "全身のよろい"), "", (UNIDENTIFIED)}
+	{300, "", "", (UNIDENTIFIED)},
+	{300, "", "", (UNIDENTIFIED)},
+	{400, "", "", (UNIDENTIFIED)},
+	{500, "", "", (UNIDENTIFIED)},
+	{600, "", "", (UNIDENTIFIED)},
+	{600, "", "", (UNIDENTIFIED)},
+	{700, "", "", (UNIDENTIFIED)}
 };
 
 struct id id_wands[WANDS] = {
-	 {25, "                                 ", EN_STATIC("of teleport away ", "怪物を遠くに飛ばす"),0},
-	 {50, "                                 ", EN_STATIC("of slow monster ", "怪物を遅くする"), 0},
-	  {8, "                                 ", EN_STATIC("of invisibility ", "怪物を見えなくする"),0},
-	 {55, "                                 ", EN_STATIC("of polymorph ", "変身させる"),0},
-	  {2, "                                 ", EN_STATIC("of haste monster ", "怪物を素早くする"),0},
-	 {20, "                                 ", EN_STATIC("of magic missile ", "魔法のミサイルの"),0},
-	 {20, "                                 ", EN_STATIC("of cancellation ", "魔力を封じる"),0},
-	  {0, "                                 ", EN_STATIC("of do nothing ", "役に立たない"),0},
-	 {35, "                                 ", EN_STATIC("of drain life ", "命を吸い取る"),0},
-	 {20, "                                 ", EN_STATIC("of cold ", "冷気の"),0},
-	 {20, "                                 ", EN_STATIC("of fire ", "炎の"),0}
+	 {25, "                                 ", (char *) 0,0},
+	 {50, "                                 ", (char *) 0, 0},
+	  {8, "                                 ", (char *) 0,0},
+	 {55, "                                 ", (char *) 0,0},
+	  {2, "                                 ", (char *) 0,0},
+	 {20, "                                 ", (char *) 0,0},
+	 {20, "                                 ", (char *) 0,0},
+	  {0, "                                 ", (char *) 0,0},
+	 {35, "                                 ", (char *) 0,0},
+	 {20, "                                 ", (char *) 0,0},
+	 {20, "                                 ", (char *) 0,0}
 };
 
 struct id id_rings[RINGS] = {
-	 {250, "                                 ", EN_STATIC("of stealth ", "身を隠す"),0},
-	 {100, "                                 ", EN_STATIC("of teleportation ", "テレポートする"), 0},
-	 {255, "                                 ", EN_STATIC("of regeneration ", "再生の"),0},
-	 {295, "                                 ", EN_STATIC("of slow digestion ", "消化が遅くなる"),0},
-	 {200, "                                 ", EN_STATIC("of add strength ", "強さが増す"),0},
-	 {250, "                                 ", EN_STATIC("of sustain strength ", "強さが減らない"),0},
-	 {250, "                                 ", EN_STATIC("of dexterity ", "機敏になる"),0},
-	  {25, "                                 ", EN_STATIC("of adornment ", "飾りものの"),0},
-	 {300, "                                 ", EN_STATIC("of see invisible ", "見えないものが見える"),0},
-	 {290, "                                 ", EN_STATIC("of maintain armor ", "よろいが丈夫になる"),0},
-	 {270, "                                 ", EN_STATIC("of searching ", "探索の"),0},
+	 {250, "                                 ", (char *) 0,0},
+	 {100, "                                 ", (char *) 0, 0},
+	 {255, "                                 ", (char *) 0,0},
+	 {295, "                                 ", (char *) 0,0},
+	 {200, "                                 ", (char *) 0,0},
+	 {250, "                                 ", (char *) 0,0},
+	 {250, "                                 ", (char *) 0,0},
+	  {25, "                                 ", (char *) 0,0},
+	 {300, "                                 ", (char *) 0,0},
+	 {290, "                                 ", (char *) 0,0},
+	 {270, "                                 ", (char *) 0,0},
 };
 
 extern short cur_level, max_level;
