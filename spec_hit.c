@@ -88,7 +88,7 @@ void freeze(object *monster)
 
 	if (freeze_percent > 10) {
 		monster->m_flags |= FREEZING_ROGUE;
-		message(EN("you are frozen", "体が凍りついて動けない"), 1);
+		message(EN("you are frozen", "体が凍りついて動けない。"), 1);
 
 		n = get_rand(4, 8);
 		for (i = 0; i < n; i++) {
@@ -119,7 +119,7 @@ void steal_gold(object *monster)
 		amount = rogue.gold;
 	}
 	rogue.gold -= amount;
-	message(EN("your purse feels lighter", "財布が軽くなった気がする"), 0);
+	message(EN("your purse feels lighter", "財布が軽くなった気がする。"), 0);
 	print_stats(STAT_GOLD);
 	disappear(monster);
 }
@@ -391,7 +391,7 @@ void drain_life(void)
 	n = get_rand(1, 3);		/* 1 Hp, 2 Str, 3 both */
 
 	if ((n != 2) || (!sustain_strength)) {
-			message(EN("you feel weaker", "弱くなった気がする"), 0);
+			message(EN("you feel weaker", "弱くなった気がする。"), 0);
 	}
 	if (n != 2) {
 		rogue.hp_max--;

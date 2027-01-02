@@ -801,7 +801,10 @@ static void format_score_reason(char *buf, int len, int other, int level, int mc
 {
 	buf[0] = 0;
 	if (rogue_lang_is_japanese) {
-		(void) snprintf(buf, len, "地下%d階にて", level);
+		if (amulet && (other != WIN)) {
+			score_cat(buf, len, "魔除けを手に、");
+		}
+		(void) snprintf(buf + strlen(buf), len - strlen(buf), "地下%d階にて", level);
 		if (other) {
 			switch(other) {
 			case HYPOTHERMIA: score_cat(buf, len, "寒さにより死す"); break;
@@ -814,9 +817,6 @@ static void format_score_reason(char *buf, int len, int other, int level, int mc
 		} else if ((mchar >= 'A') && (mchar <= 'Z')) {
 			score_cat(buf, len, m_names[mchar - 'A']);
 			score_cat(buf, len, "と戦いて死す");
-		}
-		if (amulet && (other != WIN)) {
-			score_cat(buf, len, " 魔除けを手に");
 		}
 	} else {
 		if (other) {

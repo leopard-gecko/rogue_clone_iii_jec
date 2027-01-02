@@ -61,7 +61,7 @@ char *wand_materials[WAND_MATERIALS] = {
 	EN_STATIC("iron ", "鉄"),
 	EN_STATIC("magnesium ", "マグネシウム"),
 	EN_STATIC("chrome ", "クロム"),
-	EN_STATIC("carbon ", "石炭"),
+	EN_STATIC("carbon ", "炭素"),
 	EN_STATIC("platinum ", "プラチナ"),
 	EN_STATIC("silicon ", "シリコン"),
 	EN_STATIC("titanium ", "チタン"),

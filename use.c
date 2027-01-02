@@ -121,7 +121,7 @@ void quaff(void)
 			break;
 		case CONFUSION:
 			message((halluc ? EN("what a trippy feeling", "トリップしている気分だ！") :
-			EN("you feel confused", "ちょっと待った、何が起こったんだ？え？なに？だれ？")), 0);
+			EN("you feel confused", "頭が混乱してきた。")), 0);
 			cnfs();
 			break;
 		case LEVITATION:
@@ -442,7 +442,7 @@ void hold_monster(void)
 	}
 	if (mcount == 0) {
 		message(EN("you feel a strange sense of loss",
-			"急に、体から力が抜けていくような気がした。"), 0);
+			"何かを失ったような、ふしぎな気持ちだ。"), 0);
 	} else if (mcount == 1) {
 		message(EN("the monster freezes", "怪物は動けなくなった。"), 0);
 	} else {
